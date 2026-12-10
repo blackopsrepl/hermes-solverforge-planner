@@ -39,6 +39,13 @@ def _fail(code: str, message: str, **detail: Any) -> str:
     return json.dumps({"ok": False, "code": code, "error": message, **detail}, ensure_ascii=False)
 
 
+def profile_of(data_dir: Path) -> str:
+    """The Hermes profile whose home holds this planner: `<home>/plugin-data/<id>`, where a named
+    profile's home is `<root>/profiles/<name>` and anything else is the launch home."""
+    home = Path(data_dir).parent.parent
+    return home.name if home.parent.name == "profiles" else "default"
+
+
 def _url_is_safe(url: str) -> bool:
     """Hermes' own SSRF check: refuses localhost, private networks and cloud metadata addresses."""
     from tools.url_safety import is_safe_url
@@ -286,6 +293,8 @@ class Planner:
         return _ok(
             ready=not problems,
             problems=problems,
+            # Which store this is: one Hermes app can serve several profiles, each with its own.
+            store={"profile": profile_of(self.data_dir), "data_dir": str(self.data_dir)},
             engine={"path": str(binary) if binary else None, "version": engine.version() if binary else None},
             timezone=settings["timezone"],
             availability=settings["availability"],

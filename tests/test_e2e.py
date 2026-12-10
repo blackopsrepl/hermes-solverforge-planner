@@ -117,6 +117,7 @@ def test_status_reports_what_is_missing(tmp_path):
                 tmp_path)
     status = call(p, "planner_status")
     assert status["ok"] and not status["ready"]
+    assert status["store"] == {"profile": "default", "data_dir": str(tmp_path)}
     assert "not installed" in status["problems"][0] and len(status["problems"]) == 3
     assert call(p, "planner_optimize")["code"] == "not_ready"
 
@@ -259,3 +260,11 @@ def test_each_profile_home_gets_its_own_planner(tmp_path, monkeypatch):
     assert a is not b and a.data_dir != b.data_dir
     home["dir"] = tmp_path / "a"
     assert pkg.planner() is a
+
+
+def test_status_names_the_profile_whose_store_it_reads(tmp_path):
+    # One Hermes app serves several profiles; the status says which one's planner this is.
+    from solverforge_planner_plugin.tools import profile_of
+
+    assert profile_of(tmp_path / ".hermes" / "plugin-data" / "solverforge-planner") == "default"
+    assert profile_of(tmp_path / ".hermes" / "profiles" / "work" / "plugin-data" / "solverforge-planner") == "work"
