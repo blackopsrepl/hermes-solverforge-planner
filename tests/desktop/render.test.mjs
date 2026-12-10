@@ -56,6 +56,7 @@ const status = (calendars, push = null) => ({
   ok: true,
   ready: true,
   problems: [],
+  store: { profile: 'work', data_dir: '/home/u/.hermes/profiles/work/plugin-data/solverforge-planner' },
   engine: { path: '/x/solverforge-planner' },
   timezone: 'Europe/Rome',
   availability: weekdays,
@@ -127,6 +128,14 @@ test('with no calendar pulled the week says so instead of looking free', () => {
   const shown = text(render('pane'))
   assert.match(shown, /No calendar pulled\. Ask Hermes to pull your calendar, or tell it when you are busy\./)
   assert.doesNotMatch(shown, /to push to|Refresh|Pull/)
+})
+
+test('the pane names the profile whose planner it shows, with its data folder on hover', () => {
+  // One Hermes app can serve several profiles; an empty week must not pass for an empty planner.
+  setFixture({ status: status([]), proposal: { ok: false }, weeks: {} })
+  const html = render('pane')
+  assert.match(text(html), /Profile work Europe\/Rome/)
+  assert.match(html, /title="Planner data: \/home\/u\/\.hermes\/profiles\/work\/plugin-data\/solverforge-planner"/)
 })
 
 test('overlaps sit side by side: double-bookings in amber, clashes with planned blocks in red', () => {

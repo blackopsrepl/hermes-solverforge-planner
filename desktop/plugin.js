@@ -945,6 +945,11 @@ function PlannerPane() {
             ]
           }),
           jsx('span', { style: { flex: 1 } }),
+          // One Hermes app can serve several profiles, each with its own planner: say whose this is.
+          status.data?.store && jsx(Tip, {
+            label: `Planner data: ${status.data.store.data_dir}`,
+            children: jsx('span', { style: text('--ui-text-secondary', '0.7rem'), children: `Profile ${status.data.store.profile}` })
+          }),
           status.data?.timezone && jsx('span', { style: text('--ui-text-quaternary', '0.7rem'), children: status.data.timezone }),
           jsx(Button, {
             size: 'xs',
