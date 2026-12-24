@@ -1,0 +1,36 @@
+# Run from the repository root with csemver -c engine/csemver.toml.
+tagPrefix = "engine-v"
+path = "engine"
+infile = "engine/CHANGELOG.md"
+releaseCommitMessageFormat = "chore(release): {{currentTag}}"
+types = [
+  { type = "feat", section = "Features" },
+  { type = "fix", section = "Bug Fixes" },
+  { type = "perf", section = "Performance Improvements" },
+  { type = "refactor", section = "Code Refactoring" },
+  { type = "build", section = "Build" },
+]
+
+[[packageFiles]]
+filename = "engine/Cargo.toml"
+type = "regex"
+pattern = '^version = "([^"]+)"'
+versionGroup = 1
+
+[[bumpFiles]]
+filename = "engine/Cargo.toml"
+type = "regex"
+pattern = '^version = "([^"]+)"'
+versionGroup = 1
+
+[[bumpFiles]]
+filename = "engine/Cargo.lock"
+type = "regex"
+pattern = 'name = "solverforge-planner"$[[:space:]]^version = "([^"]*)"'
+versionGroup = 1
+
+[[bumpFiles]]
+filename = "engine_bin.py"
+type = "regex"
+pattern = '^ENGINE_VERSION = "([^"]+)"'
+versionGroup = 1

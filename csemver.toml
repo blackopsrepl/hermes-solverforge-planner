@@ -1,0 +1,18 @@
+tagPrefix = "v"
+releaseCommitMessageFormat = "chore(release): {{currentTag}}"
+types = [
+  { type = "feat", section = "Features" },
+  { type = "fix", section = "Bug Fixes" },
+  { type = "perf", section = "Performance Improvements" },
+  { type = "refactor", section = "Code Refactoring" },
+  { type = "build", section = "Build" },
+]
+
+# Engine binaries have a separate engine-v release cycle.
+[[packageFiles]]
+filename = "plugin.yaml"
+type = "yaml"
+
+[[bumpFiles]]
+filename = "plugin.yaml"
+type = "yaml"
