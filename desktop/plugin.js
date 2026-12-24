@@ -26,7 +26,7 @@ import {
   useQuery,
   useQueryClient
 } from '@hermes/plugin-sdk'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const ID = 'solverforge-planner'
@@ -37,32 +37,71 @@ const DAY_END = 20
 let rest = () => Promise.reject(new Error('SolverForge Planner not loaded'))
 
 const text = (color, size = '0.75rem') => ({ color: `var(${color})`, fontSize: size })
-const qk = (...parts) => [ID, ...parts]
+// ctx.rest routes at dispatch time. Keep both the cache and any open confirmations
+// with the chat that created them, even for identically named profiles on two hosts.
+const PlannerScope = createContext(null)
+
+function currentScope() {
+  const owner = host.state?.focusedSessionOwner?.get()
+  return JSON.stringify([
+    Boolean(owner),
+    owner?.connectionId || host.state?.connectionId?.get(),
+    owner?.profile || host.state?.profile?.get()
+  ])
+}
+
+function watchScope(changed) {
+  const state = host.state
+  const stops = [state?.focusedSessionOwner, state?.connectionId, state?.profile]
+    .filter(Boolean).map(atom => atom.listen(changed))
+  return () => stops.forEach(stop => stop())
+}
+
+function ScopedPlanner({ view, props }) {
+  const scope = useSyncExternalStore(watchScope, currentScope, currentScope)
+  return jsx(PlannerScope.Provider, { value: scope, children: jsx(view, props || {}) }, scope)
+}
+
+function request(scope, path, opts) {
+  // A retry or the next step of a re-plan can run after focus has moved.
+  if (scope !== currentScope()) return Promise.reject(new Error('Planner profile changed'))
+  return rest(path, opts)
+}
+
+function useRead(key, path, options) {
+  const scope = useContext(PlannerScope)
+  return useQuery({
+    queryKey: [ID, scope, ...key],
+    queryFn: () => request(scope, path),
+    staleTime: 5_000,
+    ...options
+  })
+}
+
+function useWrite(run, notify) {
+  const scope = useContext(PlannerScope)
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: value => run((path, opts) => request(scope, path, opts), value),
+    onSuccess: result => {
+      if (scope === currentScope()) notify(result)
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: [ID, scope] })
+  })
+}
 
 function useProposal(id) {
-  return useQuery({
-    queryKey: qk('proposal', id || 'latest'),
-    queryFn: () => rest(id ? `/proposal?id=${encodeURIComponent(id)}` : '/proposal'),
-    staleTime: 5_000
-  })
+  return useRead(['proposal', id || 'latest'], id ? `/proposal?id=${encodeURIComponent(id)}` : '/proposal')
 }
 
 function useWeek(start, days) {
-  return useQuery({
-    enabled: Boolean(start),
-    queryKey: qk('week', start, days),
-    queryFn: () => rest(`/week?start=${encodeURIComponent(start)}&days=${days}`),
-    staleTime: 5_000
-  })
+  return useRead(['week', start, days], `/week?start=${encodeURIComponent(start)}&days=${days}`, { enabled: Boolean(start) })
 }
 
 function useApply() {
-  const client = useQueryClient()
-
-  return useMutation({
-    mutationFn: id => rest('/apply', { method: 'POST', body: { id } }),
-    onSuccess: result => {
-      client.invalidateQueries({ queryKey: [ID] })
+  return useWrite(
+    (send, id) => send('/apply', { method: 'POST', body: { id } }),
+    result => {
       if (result?.ok) {
         host.notify({
           kind: 'success',
@@ -74,7 +113,7 @@ function useApply() {
         host.notify({ kind: 'error', message: `Planner: ${plainError(result, 'apply refused')}` })
       }
     }
-  })
+  )
 }
 
 const minutes = stamp => Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16))
@@ -356,18 +395,16 @@ function ApplyButton({ plan }) {
 
 function InstallButton() {
   const [open, setOpen] = useState(false)
-  const client = useQueryClient()
-  const install = useMutation({
-    mutationFn: () => rest('/install', { method: 'POST', body: {}, timeoutMs: 180_000 }),
-    onSuccess: result => {
-      client.invalidateQueries({ queryKey: [ID] })
+  const install = useWrite(
+    send => send('/install', { method: 'POST', body: {}, timeoutMs: 180_000 }),
+    result => {
       host.notify(
         result?.ok
           ? { kind: 'success', message: 'Planner: engine installed' }
           : { kind: 'error', message: `Planner: ${result?.error || 'install failed'}` }
       )
     }
-  })
+  )
 
   return jsxs('span', {
     children: [
@@ -535,25 +572,23 @@ function CalendarChips({ calendars, sources }) {
 /** Take the clashing tasks off the plan and solve again, after the user confirms. */
 function ReplanButton({ clashes }) {
   const [open, setOpen] = useState(false)
-  const client = useQueryClient()
   const tasks = [...new Map(clashes.map(c => [c.task_id, c])).values()]
-  const replan = useMutation({
-    mutationFn: async () => {
+  const replan = useWrite(
+    async send => {
       for (const task of tasks) {
-        const result = await rest('/unschedule', { method: 'POST', body: { id: task.task_id } })
+        const result = await send('/unschedule', { method: 'POST', body: { id: task.task_id } })
         if (!result?.ok) return result
       }
-      return rest('/optimize', { method: 'POST', body: {}, timeoutMs: 180_000 })
+      return send('/optimize', { method: 'POST', body: {}, timeoutMs: 180_000 })
     },
-    onSuccess: result => {
-      client.invalidateQueries({ queryKey: [ID] })
+    result => {
       host.notify(
         result?.ok
           ? { kind: 'success', message: `Planner: new proposal ${result.score}; apply it to put the tasks back` }
           : { kind: 'error', message: `Planner: ${plainError(result, 're-plan failed')}` }
       )
     }
-  })
+  )
   return jsxs('span', {
     children: [
       jsx(Button, { size: 'xs', disabled: replan.isPending, onClick: () => setOpen(true), children: replan.isPending ? 'Re-planning…' : 'Re-plan' }),
@@ -892,18 +927,16 @@ export function TasksView({ status, inbox }) {
 
 function PlannerPane() {
   const [tab, setTab] = useState('week')
-  const client = useQueryClient()
-  const status = useQuery({ queryKey: qk('status'), queryFn: () => rest('/status'), staleTime: 10_000 })
-  const inbox = useQuery({ queryKey: qk('inbox'), queryFn: () => rest('/inbox?state=all'), staleTime: 5_000 })
-  const solve = useMutation({
-    mutationFn: () => rest('/optimize', { method: 'POST', body: {}, timeoutMs: 180_000 }),
-    onSuccess: result => {
-      client.invalidateQueries({ queryKey: [ID] })
+  const status = useRead(['status'], '/status', { staleTime: 10_000 })
+  const inbox = useRead(['inbox'], '/inbox?state=all')
+  const solve = useWrite(
+    send => send('/optimize', { method: 'POST', body: {}, timeoutMs: 180_000 }),
+    result => {
       if (!result?.ok) {
         host.notify({ kind: 'error', message: `Planner: ${plainError(result, 'solve failed')}` })
       }
     }
-  })
+  )
   const ready = status.data?.ok && status.data.ready
 
   const body = () => {
@@ -977,7 +1010,7 @@ function openPlannerPane() {
     title: 'SolverForge Planner',
     minWidth: '30rem',
     dock: { pane: 'workspace', pos: 'right' },
-    render: () => jsx(PlannerPane, {}),
+    render: () => jsx(ScopedPlanner, { view: PlannerPane }),
     onClose: () => {
       closePane = null
       closedByUser = true
@@ -1063,9 +1096,9 @@ export default {
       {
         id: 'plan-card',
         area: TRANSCRIPT_DIRECTIVE_AREA,
-        data: { name: 'planner', render: props => jsx(PlanCard, props) }
+        data: { name: 'planner', render: props => jsx(ScopedPlanner, { view: PlanCard, props }) }
       },
-      { id: 'chip', area: STATUSBAR_AREAS.right, order: 125, render: () => jsx(StatusChip, {}) },
+      { id: 'chip', area: STATUSBAR_AREAS.right, order: 125, render: () => jsx(ScopedPlanner, { view: StatusChip }) },
       {
         id: 'open',
         area: PALETTE_AREA,
@@ -1083,9 +1116,11 @@ export default {
           id: 'solverforge-planner.solve',
           label: 'Planner: solve now',
           keywords: ['optimize', 'schedule', 'replan'],
-          run: () =>
-            rest('/optimize', { method: 'POST', body: {}, timeoutMs: 180_000 }).then(result => {
-              refresh()
+          run: () => {
+            const scope = currentScope()
+            return rest('/optimize', { method: 'POST', body: {}, timeoutMs: 180_000 }).then(result => {
+              queryClient.invalidateQueries({ queryKey: [ID, scope] })
+              if (scope !== currentScope()) return
               host.notify(
                 result?.ok
                   ? { kind: 'success', message: `Planner: proposal ${result.score}` }
@@ -1093,6 +1128,7 @@ export default {
               )
               openPlannerPane()
             })
+          }
         }
       }
     ])

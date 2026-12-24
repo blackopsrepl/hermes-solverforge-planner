@@ -3,11 +3,15 @@
 import { createElement as h } from 'react'
 
 let fixture = {}
+export const reads = []
+export const writes = []
 export const submitted = []
 // Panes the plugin docked through host.openWorkspace, newest last.
 export const workspaces = []
 export const setFixture = value => {
   fixture = value
+  reads.length = 0
+  writes.length = 0
   submitted.length = 0
 }
 
@@ -30,8 +34,12 @@ export const STATUSBAR_AREAS = { right: 'statusbar-right' }
 
 export const queryClient = { invalidateQueries() {} }
 export const useQueryClient = () => queryClient
-export const useMutation = () => ({ mutate() {}, mutateAsync: async () => {}, isPending: false })
+export const useMutation = ({ mutationFn }) => {
+  writes.push(mutationFn)
+  return { mutate() {}, mutateAsync: mutationFn, isPending: false }
+}
 export const host = {
+  state: { focusedSessionOwner: { get: () => fixture.owner } },
   notify() {},
   openWorkspace(id, options) {
     const entry = { id, options, open: true }
@@ -44,8 +52,9 @@ export const host = {
   composer: { submit: (_, text) => submitted.push(text) > 0 }
 }
 
-export const useQuery = ({ queryKey }) => {
-  const [, kind, ...rest] = queryKey
+export const useQuery = ({ queryKey, queryFn }) => {
+  reads.push({ queryKey, queryFn })
+  const [, , kind, ...rest] = queryKey
   if (kind === 'week') {
     return { data: fixture.weeks?.[rest[0]] ?? { ok: true, events: [] }, isLoading: false }
   }

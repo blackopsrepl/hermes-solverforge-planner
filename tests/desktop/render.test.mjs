@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { setFixture, workspaces } from '@hermes/plugin-sdk'
+import { reads, setFixture, workspaces, writes } from '@hermes/plugin-sdk'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -128,6 +128,27 @@ test('with no calendar pulled the week says so instead of looking free', () => {
   const shown = text(render('pane'))
   assert.match(shown, /No calendar pulled\. Ask Hermes to pull your calendar, or tell it when you are busy\./)
   assert.doesNotMatch(shown, /to push to|Refresh|Pull/)
+})
+
+test('switching chats isolates all planner reads and refuses work queued by the previous owner', async () => {
+  const keysFor = (connectionId, profile) => {
+    setFixture({ owner: { connectionId, profile }, status: status([]), proposal: proposal([]) })
+    render('pane')
+    render('chip')
+    const card = items.find(i => i.id === 'plan-card')
+    renderToStaticMarkup(card.data.render({ attrs: { proposal: proposal([]).proposal_id } }))
+    return reads.map(read => JSON.stringify(read.queryKey))
+  }
+  const work = keysFor('local', 'work')
+  const pending = [...reads]
+  const queued = [...writes]
+  assert.deepEqual(new Set(pending.map(r => r.queryKey[2])), new Set(['status', 'inbox', 'week', 'proposal']))
+  assert.ok(queued.length)
+  assert.ok(keysFor('local', 'home').every(key => !work.includes(key)))
+  for (const { queryFn } of pending) await assert.rejects(queryFn(), /profile changed/)
+  for (const write of queued) await assert.rejects(write(), /profile changed/)
+  assert.ok(keysFor('remote', 'work').every(key => !work.includes(key)))
+  assert.deepEqual(keysFor('local', 'work'), work)
 })
 
 test('the pane names the profile whose planner it shows, with its data folder on hover', () => {

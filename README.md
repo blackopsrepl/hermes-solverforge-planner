@@ -119,12 +119,12 @@ gives you an `.ics` file; importing it again updates the same events instead of 
 - a status-bar chip for a plan waiting for approval, or for your next planned block;
 - palette commands *Planner: open* and *Planner: solve now*.
 
-**Several profiles in one Desktop app.** The pane shows the planner of the profile the Desktop app
-started with: Hermes sends the pane's requests as that profile, whichever profile the chat is in
-([NousResearch/hermes-agent#166998](https://github.com/NousResearch/hermes-agent/issues/166998)).
-Plan in another profile and the chat fills that profile's planner while the pane shows the first
-one's, often empty. The pane names the profile it shows beside the time zone; hover it for the
-folder.
+**Several profiles in one Desktop app.** Install and enable Planner in each profile you use.
+On Hermes Desktop 1.0.3 and later, the pane and status chip follow the focused chat. Switching
+profiles closes any pending confirmation. Each profile keeps its own tasks, calendar and proposals.
+The pane names the profile beside the time zone; hover over it to see the data folder.
+If the pane stays on the launch profile, [update Hermes Desktop](https://github.com/NousResearch/hermes-agent/issues/166998)
+as well as Planner, then restart Hermes.
 
 ![The Tasks tab: two tasks waiting for a plan, and four blocks on the calendar by day](docs/screenshots/tasks-tab.png)
 
