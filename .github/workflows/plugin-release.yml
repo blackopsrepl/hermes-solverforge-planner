@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Tag matches the plugin version
         id: version
         run: |
@@ -51,7 +51,7 @@ jobs:
           assert pinned_by_asset == published, f"pinned {pinned_by_asset} != released {published}"
           print(f"{len(pinned)} pinned checksums match")
           PY
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3.1.0
         with:
           name: SolverForge Planner ${{ steps.version.outputs.version }}
           make_latest: "true"
