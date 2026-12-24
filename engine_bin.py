@@ -27,7 +27,13 @@ REPO = "blackopsrepl/hermes-solverforge-planner"
 RELEASE_URL = f"https://github.com/{REPO}/releases/download/engine-v{ENGINE_VERSION}"
 # SHA-256 of each engine-v{ENGINE_VERSION} release asset, copied from the
 # release's SHA256SUMS after verifying each binary's build attestation.
-CHECKSUMS: dict[str, str] = {}
+CHECKSUMS: dict[str, str] = {
+    "x86_64-unknown-linux-musl": "17505d2e12520ef9d4d7140e46692bcd8e7cb9a7ad794f20b26f9ad9b246ac75",
+    "aarch64-unknown-linux-musl": "961e8484b562fae5c15df03285a6205c86fa8f0ddc267130f58ef1bc3bce298f",
+    "x86_64-apple-darwin": "6a372ff23abb7c8a8dc631be58f8e55235743daaf163afd8fe059cfecd1c1b46",
+    "aarch64-apple-darwin": "ada41e300da2818b41663d6a020b841dd65c0d4fd26ed3c2975feb5771dfadf1",
+    "x86_64-pc-windows-gnu": "df0f6b0a49072f3827f59531f54e49e20550c9a8bfeb3da01034fe99290c52b7",
+}
 MAX_BINARY_BYTES = 64 * 1024 * 1024
 
 
