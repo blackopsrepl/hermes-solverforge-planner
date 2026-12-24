@@ -22,7 +22,10 @@ hermes plugins install blackopsrepl/hermes-solverforge-planner --enable
 hermes solverforge-planner install
 ```
 
-The second command downloads the planning engine for your computer (about 5 MB) and checks it
+Upgrading from 0.4.2 or earlier? Run `hermes solverforge-planner install` again in each
+profile that uses Planner, then restart Hermes.
+
+The second command downloads the planning engine for your computer and checks it
 against a fingerprint pinned in the plugin. There is nothing else to install: no Rust, no database,
 no account. Then start Hermes and ask:
 
@@ -180,7 +183,7 @@ tell Hermes and it changes them. Two plugin settings live under
 - **One download, only when you ask for it.** `hermes solverforge-planner install`,
   `/planner install` or the Desktop **Install engine** button fetches
   `solverforge-planner-<platform>` from this repository's
-  [`engine-v0.1.0` release](https://github.com/blackopsrepl/hermes-solverforge-planner/releases/tag/engine-v0.1.0)
+  [`engine-v0.1.1` release](https://github.com/blackopsrepl/hermes-solverforge-planner/releases/tag/engine-v0.1.1)
   and refuses it unless its SHA-256 matches the value pinned in [`engine_bin.py`](engine_bin.py).
   The agent cannot start it. Every binary is built by this repository's
   [release workflow](.github/workflows/release.yml) and carries a GitHub build attestation you can
